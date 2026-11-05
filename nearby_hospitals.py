@@ -7,6 +7,8 @@ import requests
 from pathlib import Path
 from dotenv import load_dotenv
 
+from kakao_eta import EtaError, build_route_parameters, parse_eta_response
+
 # =====================================
 # 1. 기본 설정
 # =====================================
@@ -138,18 +140,7 @@ def find_nearby_hospitals(hospitals):
 # =====================================
 
 def get_travel_time(hospital):
-    params = {
-        "origin": (
-            f"{PATIENT['longitude']},"
-            f"{PATIENT['latitude']}"
-        ),
-        "destination": (
-            f"{hospital['longitude']},"
-            f"{hospital['latitude']}"
-        ),
-        "priority": "RECOMMEND",
-        "summary": "true"
-    }
+    params = build_route_parameters(PATIENT, hospital)
 
     try:
         response = requests.get(
@@ -163,24 +154,12 @@ def get_travel_time(hospital):
 
         response.raise_for_status()
 
-        route = response.json()["routes"][0]
-
-        if route.get("result_code") != 0:
-            return None
-
-        summary = route["summary"]
-
-        return {
-            "distance_km": round(
-                summary["distance"] / 1000, 2
-            ),
-            "duration_min": round(
-                summary["duration"] / 60, 1
-            )
-        }
+        travel = parse_eta_response(response.json())
+        return {"distance_km": travel["distance_km"], "duration_min": travel["duration_min"]}
 
     except (
         requests.RequestException,
+        EtaError,
         KeyError,
         IndexError,
         ValueError,

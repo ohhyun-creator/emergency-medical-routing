@@ -8,6 +8,8 @@ from datetime import datetime
 import requests
 from dotenv import load_dotenv
 
+from medical_data import normalize_count, normalize_dataset, normalize_timestamps
+
 
 # ==========================================
 # 1. 기본 설정
@@ -15,14 +17,19 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
 
-load_dotenv(BASE_DIR / ".env")
+KAKAO_API_KEY = None
 
-KAKAO_API_KEY = os.getenv("KAKAO_REST_API_KEY")
+def configure_kakao():
+    """Load credentials only when the live integration script is executed."""
+    global KAKAO_API_KEY
+    load_dotenv(BASE_DIR / ".env")
 
-if not KAKAO_API_KEY:
-    raise RuntimeError(
-        ".env 파일에 KAKAO_REST_API_KEY가 없습니다."
-    )
+    KAKAO_API_KEY = os.getenv("KAKAO_REST_API_KEY")
+
+    if not KAKAO_API_KEY:
+        raise RuntimeError(
+            ".env 파일에 KAKAO_REST_API_KEY가 없습니다."
+        )
 
 HOSPITAL_FILE = BASE_DIR / "hospital_api_sample.json"
 RESOURCE_FILE = BASE_DIR / "emergency_beds_sample.json"
@@ -76,145 +83,44 @@ def to_float(value):
 
 
 def parse_updated_at(value):
-    if not value:
-        return None
+    return normalize_timestamps({"hvidate": value})["source_updated_at"]
 
-    try:
-        parsed = datetime.strptime(value, "%Y%m%d%H%M%S")
-        return parsed.isoformat()
-    except (TypeError, ValueError):
-        return None
+
 def to_bed_count(value):
-    """
-    의료자원 수량을 정수로 변환한다.
-    누락값과 비정상 값은 None으로 처리한다.
-    """
-    if value is None or value == "":
-        return None
-
-    try:
-        number = int(value)
-
-        if number < 0:
-            return None
-
-        return number
-
-    except (TypeError, ValueError):
-        return None
+    # Compatibility helper; detailed value status lives in medical_data.
+    return normalize_count(value)["value"]
 
 
-# ==========================================
-# 4. 병원정보와 의료자원 결합
-# ==========================================
-
-def merge_hospital_data(
-    hospitals,
-    resources,
-    severe_conditions=None
-):
-
-    resource_map = {}
-    severe_map = {
-        item["hpid"]: item
-        for item in (severe_conditions or [])
-        if isinstance(item, dict) and item.get("hpid")
-    }
-
-    for resource in resources:
-        hospital_id = resource.get("hpid")
-
-        if hospital_id:
-            resource_map[hospital_id] = resource
-
+def merge_hospital_data(hospitals, resources, severe_conditions=None, *, now=None, policy=None, validation_report=None):
+    normalized = normalize_dataset(hospitals, resources, severe_conditions, now=now, policy=policy)
+    if validation_report is not None:
+        validation_report.update(normalized["validation"])
     merged = []
-
-    for hospital in hospitals:
-        hospital_id = hospital.get("hpid")
-
-        if not hospital_id:
+    for hospital in normalized["hospitals"]:
+        # Keep legacy routing behavior; the common schema retains invalid coordinates too.
+        if hospital["identity_status"] != "unique" or hospital["coordinate_status"] != "valid":
             continue
-
-        latitude = to_float(hospital.get("wgs84Lat"))
-        longitude = to_float(hospital.get("wgs84Lon"))
-
-        # 좌표가 없거나 범위를 벗어나면 경로 조회 불가
-        if (
-            latitude is None
-            or longitude is None
-            or not (-90 <= latitude <= 90)
-            or not (-180 <= longitude <= 180)
-        ):
-            continue
-
-        resource = resource_map.get(hospital_id)
-        severe = severe_map.get(hospital_id)
-
+        resource_block = hospital["medical_resources"]
+        severe_block = hospital["severe_conditions"]
+        resource = resource_block["raw_records"][0] if resource_block["record_status"] == "matched" else None
+        severe = severe_block["raw_records"][0] if severe_block["record_status"] == "matched" else None
         merged_hospital = {
-                        "severe_condition_data": (
-                severe.copy() if severe else None
-            ),
-            "severe_condition_status": (
-                "data_available" if severe else "unknown"
-            ),
-            "hospital_id": hospital_id,
-            "name": hospital.get("dutyName"),
-            "address": hospital.get("dutyAddr"),
-            "phone": (
-                hospital.get("dutyTel3")
-                or hospital.get("dutyTel1")
-            ),
-            "emergency_type": hospital.get(
-                "dutyEmclsName"
-            ),
-            "latitude": latitude,
-            "longitude": longitude,
-
-            # 의료자원 원본 값 보존
-            "medical_resources": resource.copy()
-            if resource else None,
-
-            "medical_updated_at": parse_updated_at(
-                resource.get("hvidate")
-            ) if resource else None,
-
-            "medical_status": (
-                "data_available"
-                if resource
-                else "unknown"
-            ),
-
-        # 공식 API 필드에 따른 의료자원 데이터 정제
-"emergency_beds": to_bed_count(
-    resource.get("hvec") if resource else None
-),
-
-"icu_beds": to_bed_count(
-    resource.get("hvicc") if resource else None
-),
-
-"operating_rooms": to_bed_count(
-    resource.get("hvoc") if resource else None
-),
-
-"trauma_icu_beds": to_bed_count(
-    resource.get("hv9") if resource else None
-),
-
-"trauma_operating_rooms": to_bed_count(
-    resource.get("hv39") if resource else None
-),
-
-# 수술실 수량만으로 실제 수술 가능 여부는 판단 불가
-"surgery_available": None,
-
-            "route_status": "not_checked",
-            "distance_km": None,
-            "duration_min": None
+            field: hospital[field] for field in
+            ("hospital_id", "name", "address", "phone", "emergency_type", "latitude", "longitude")
         }
-
+        merged_hospital.update({
+            "medical_data": hospital,
+            "medical_resources": resource,
+            "medical_updated_at": resource_block["timestamps"]["source_updated_at"],
+            "medical_status": "data_available" if resource is not None else "unknown",
+            "severe_condition_data": severe,
+            "severe_condition_status": "data_available" if severe is not None else "unknown",
+            "surgery_available": None,
+            "route_status": "not_checked", "distance_km": None, "duration_min": None,
+        })
+        for field in ("emergency_beds", "icu_beds", "operating_rooms", "trauma_icu_beds", "trauma_operating_rooms"):
+            merged_hospital[field] = resource_block["items"][field]["value"]
         merged.append(merged_hospital)
-
     return merged
 
 
@@ -301,6 +207,8 @@ def get_travel_time(hospital):
 
 def main():
 
+    configure_kakao()
+
     hospitals = load_json(HOSPITAL_FILE)
     resources = load_json(RESOURCE_FILE)
     severe_conditions = (
@@ -314,10 +222,12 @@ def main():
     print("병원 기본정보:", len(hospitals), "곳")
     print("의료자원 데이터:", len(resources), "곳")
 
+    validation_report = {}
     merged = merge_hospital_data(
         hospitals,
         resources,
-        severe_conditions
+        severe_conditions,
+        validation_report=validation_report,
     )
 
     matched = [
@@ -398,6 +308,7 @@ def main():
         "ranking_type": "travel_time_only",
         "medical_conditions_verified": False,
         "matched_hospital_count": len(matched),
+        "validation": validation_report,
         "hospitals": results,
         "notice": (
             "실제 의료자원 원본 데이터를 연결했지만 "
