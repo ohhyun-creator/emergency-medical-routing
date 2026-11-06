@@ -3,3 +3,7 @@
 __pycache__/
 output/
 .venv/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
