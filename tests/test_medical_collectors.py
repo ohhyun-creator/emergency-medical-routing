@@ -37,7 +37,7 @@ class CollectorMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "new.json"
             with patch("os.getenv", return_value=None), patch("socket.socket.connect", side_effect=AssertionError("Network forbidden")), contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(collector_main("severe", ["--stage1", "서울특별시", "--stage2", "강남구", "--output", str(output)]), 1)
+                self.assertEqual(collector_main("severe", ["--stage1", "서울특별시", "--stage2", "강남구", "--output", str(output), "--sm-type", "1"]), 1)
             self.assertFalse(output.exists())
 
 if __name__ == "__main__":

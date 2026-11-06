@@ -21,7 +21,20 @@ SAFE_QUERY_ERRORS = {
     "transport_error", "invalid_xml", "invalid_response", "api_error", "incomplete_response",
     "page_limit", "pagination_mismatch", "invalid_total_count", "changing_total_count", "missing_credentials",
     "missing_total_count", "missing_page_number", "duplicate_xml_fields",
+    "sm_type_required",
 }
+
+
+def evaluation_clock(now=None, clock=None):
+    """Explicit now freezes evaluation; otherwise read UTC at each boundary."""
+    if clock is not None and not callable(clock):
+        raise ValueError("clock must be callable")
+    def read():
+        value = now if now is not None else (clock() if clock else datetime.now(timezone.utc))
+        if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Evaluation time must be timezone-aware")
+        return value.astimezone(timezone.utc)
+    return read
 
 
 class LocalMedicalDataClient:
@@ -74,6 +87,8 @@ def _information_status(block, query, region, origins, *, severe):
     status = block["record_status"]
     if status == "missing":
         reasons.append("record_missing")
+        if query and query.get("scope") == "procedure_filtered":
+            reasons.append("filtered_query_not_returned")
     elif status == "duplicate":
         reasons.append("duplicate_hpid")
     else:
@@ -103,10 +118,9 @@ def _information_status(block, query, region, origins, *, severe):
 
 
 def build_nearby_medical_data(hospitals, latitude, longitude, *, client, search_radii_km=(20, 50, 100),
-                             candidate_limit=20, final_limit=5, region_overrides=None, now=None, policy=None):
-    now = now or datetime.now(timezone.utc)
-    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
-        raise ValueError("now must be timezone-aware")
+                             candidate_limit=20, final_limit=5, region_overrides=None, now=None, policy=None, clock=None):
+    read_time = evaluation_clock(now, clock)
+    started = read_time()
     policy = policy or FreshnessPolicy()
     search = find_nearby_hospitals(hospitals, latitude, longitude, search_radii_km=search_radii_km,
                                     candidate_limit=candidate_limit, final_limit=final_limit,
@@ -117,6 +131,7 @@ def build_nearby_medical_data(hospitals, latitude, longitude, *, client, search_
     for region in search["regions"]:
         region_key = (region["stage1"], region["stage2"])
         for kind, method in [("resources", client.fetch_resources), ("severe", client.fetch_severe)]:
+            query_started = read_time()
             reason, status = None, "success"
             try:
                 records = method(copy.deepcopy(region))
@@ -134,10 +149,15 @@ def build_nearby_medical_data(hospitals, latitude, longitude, *, client, search_
                 if isinstance(row, dict) and isinstance(row.get("hpid"), str):
                     provenance[kind].setdefault(row["hpid"], set()).add(region_key)
             query = {"region": region.copy(), "source": kind, "status": status, "reason": reason, "row_count": len(records)}
+            query.update(started_at_utc=query_started.isoformat(), completed_at_utc=read_time().isoformat())
+            sm_type = getattr(client, "severe_sm_type", None)
+            if kind == "severe" and type(sm_type) is int:
+                query.update(scope="procedure_filtered", sm_type=sm_type)
             queries.append(query)
             query_map[(region_key, kind)] = query
+    collected = read_time()
     normalized = normalize_dataset([h["base_record"] for h in search["candidates"]], source_rows["resources"],
-                                   source_rows["severe"], now=now, policy=policy)
+                                   source_rows["severe"], now=collected, policy=policy)
     medical_map = {h["hospital_id"]: h for h in normalized["hospitals"]}
     candidates = []
     for candidate in search["candidates"]:
@@ -151,6 +171,8 @@ def build_nearby_medical_data(hospitals, latitude, longitude, *, client, search_
     mode = getattr(client, "mode", "injected_client")
     provider_validation = getattr(client, "validation", {})
     return {"schema_version": "nearby-medical-1.0", "generated_at_utc": normalized["generated_at_utc"],
+            "timing": {"request_started_at_utc": started.isoformat(), "medical_collection_completed_at_utc": collected.isoformat(),
+                       "final_evaluated_at_utc": collected.isoformat(), "evaluation_mode": "fixed" if now is not None else "live_clock"},
             "position": search["position"], "input_count": search["input_count"], "candidate_count": len(candidates),
             "candidate_limit": candidate_limit, "final_limit": final_limit, "search_radius_km": search["search_radius_km"],
             "search_radii_km": search["search_radii_km"], "selection_type": "straight_distance_candidates",
@@ -182,6 +204,7 @@ def main(argv=None):
     parser.add_argument("--now", help="Timezone-aware ISO reference time")
     parser.add_argument("--region-overrides", type=Path, help="JSON object: hpid -> stage1/stage2")
     parser.add_argument("--live", action="store_true", help="Explicit live NMC queries using NMC_API_KEY from process environment; never loads .env")
+    parser.add_argument("--sm-type", type=int, help="Explicit V13 severe procedure filter; omitted live severe queries fail closed")
     args = parser.parse_args(argv)
     try:
         if args.output.exists():
@@ -194,7 +217,7 @@ def main(argv=None):
             raise ValueError("Region overrides must be an object")
         policy = FreshnessPolicy(max_age_seconds=args.max_age_minutes * 60)
         now = datetime.fromisoformat(args.now.replace("Z", "+00:00")) if args.now else None
-        client = MedicalApiClient(os.getenv("NMC_API_KEY")) if args.live else LocalMedicalDataClient(
+        client = MedicalApiClient(os.getenv("NMC_API_KEY"), severe_sm_type=args.sm_type) if args.live else LocalMedicalDataClient(
             hospitals, _load_json(args.resources), _load_json(args.severe), region_overrides=overrides)
         result = build_nearby_medical_data(hospitals, args.latitude, args.longitude, client=client,
                     search_radii_km=args.radii_km, candidate_limit=args.candidate_limit, final_limit=args.final_limit,

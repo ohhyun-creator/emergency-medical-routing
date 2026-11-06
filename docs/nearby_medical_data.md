@@ -88,3 +88,7 @@ API의 `pageNo`·`totalCount`가 없거나 요청 페이지/수집 수량과 맞
 기존 수집기는 이제 `--stage1`, `--stage2`, `--output`이 필수다. 처인구 고정 조건을 제거했으며 기존 샘플을 덮어쓰지 않는다. `fetch_emergency_beds(stage1, stage2, client=...)`, `fetch_severe_conditions(stage1, stage2, client=...)`를 import해 사용할 수 있다. 이전의 인자 없는 수집 실행은 새 인터페이스로 변경됐다.
 
 기존 카카오모빌리티 요청·ETA 함수는 수정하지 않았다. 새 검색/결합 단계에서는 카카오 API를 호출하지 않는다. 실제 의료조건별 후보 선정, ETA 최종 순위, 웹사이트 연동은 다음 단계다.
+
+## P1 보완 후 실제 조회 주의점
+
+실중증 요청은 V13의 필수 SM_TYPE을 명시해야 한다. `--live --sm-type 1` 또는 `MedicalApiClient(..., severe_sm_type=1)`처럼 선택하며, 생략하면 전송 전에 중증 조회 실패로 남긴다. 필터 미반환은 N이 아니다. 조회 범위·시각·신규 전국 스냅샷의 자세한 규칙은 [P1 보완 문서](p1_safety_fixes.md)를 따른다. 추천 기능은 이후 단계의 `hospital_recommendation.py`에 구현되어 있다.

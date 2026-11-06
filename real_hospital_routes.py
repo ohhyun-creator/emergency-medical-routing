@@ -5,8 +5,6 @@ import math
 import time
 from pathlib import Path
 
-import requests
-from dotenv import load_dotenv
 
 # ==========================================
 # 1. 환경설정 및 데이터 불러오기
@@ -14,24 +12,9 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
 
-load_dotenv(BASE_DIR / ".env")
-
-KAKAO_API_KEY = os.getenv("KAKAO_REST_API_KEY")
-
-if not KAKAO_API_KEY:
-    raise RuntimeError(
-        ".env 파일에 KAKAO_REST_API_KEY가 없습니다."
-    )
-
+KAKAO_API_KEY = None
 DATA_FILE = BASE_DIR / "hospital_api_sample.json"
-
-if not DATA_FILE.exists():
-    raise FileNotFoundError(
-        "hospital_api_sample.json 파일을 찾을 수 없습니다."
-    )
-
-with open(DATA_FILE, "r", encoding="utf-8") as file:
-    hospitals = json.load(file)
+OUTPUT_FILE = BASE_DIR / "real_hospital_routes.json"
 
 # ==========================================
 # 2. 환자 위치 (기존 테스트 좌표)
@@ -81,51 +64,52 @@ def calculate_distance(lat1, lon1, lat2, lon2):
 # 4. 주변 병원 검색
 # ==========================================
 
-nearby_hospitals = []
+def find_nearby_hospitals(hospitals):
+    nearby_hospitals = []
 
-for hospital in hospitals:
-    try:
-        latitude = float(hospital["wgs84Lat"])
-        longitude = float(hospital["wgs84Lon"])
+    for hospital in hospitals:
+        try:
+            latitude = float(hospital["wgs84Lat"])
+            longitude = float(hospital["wgs84Lon"])
 
-        distance = calculate_distance(
-            patient["latitude"],
-            patient["longitude"],
-            latitude,
-            longitude
-        )
+            distance = calculate_distance(
+                patient["latitude"],
+                patient["longitude"],
+                latitude,
+                longitude
+            )
 
-        if distance <= SEARCH_RADIUS_KM:
-            nearby_hospitals.append({
-                "hospital_id": hospital.get("hpid"),
-                "name": hospital.get("dutyName", "이름 미확인"),
-                "address": hospital.get("dutyAddr"),
-                "phone": hospital.get("dutyTel3")
-                         or hospital.get("dutyTel1"),
-                "latitude": latitude,
-                "longitude": longitude,
-                "straight_distance_km": distance,
-                "medical_status": "unknown"
-            })
+            if distance <= SEARCH_RADIUS_KM:
+                nearby_hospitals.append({
+                    "hospital_id": hospital.get("hpid"),
+                    "name": hospital.get("dutyName", "이름 미확인"),
+                    "address": hospital.get("dutyAddr"),
+                    "phone": hospital.get("dutyTel3")
+                             or hospital.get("dutyTel1"),
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "straight_distance_km": distance,
+                    "medical_status": "unknown"
+                })
 
-    except (KeyError, TypeError, ValueError):
-        continue
+        except (KeyError, TypeError, ValueError):
+            continue
 
-nearby_hospitals.sort(
-    key=lambda h: h["straight_distance_km"]
-)
+    nearby_hospitals.sort(
+        key=lambda h: h["straight_distance_km"]
+    )
 
-nearby_hospitals = nearby_hospitals[:MAX_HOSPITALS]
+    nearby_hospitals = nearby_hospitals[:MAX_HOSPITALS]
 
-print("\n========== 주변 실제 병원 검색 ==========\n")
-print("검색 반경:", SEARCH_RADIUS_KM, "km")
-print("검색된 병원:", len(nearby_hospitals), "곳")
+    return nearby_hospitals
+
 
 # ==========================================
 # 5. 카카오모빌리티 이동시간 계산
 # ==========================================
 
 def get_travel_time(hospital):
+    import requests
     params = {
         "origin": (
             f"{patient['longitude']},"
@@ -191,77 +175,94 @@ def get_travel_time(hospital):
 # 6. 실제 병원 이동시간 비교
 # ==========================================
 
-results = []
+def main():
+    from dotenv import load_dotenv
+    global KAKAO_API_KEY
+    if OUTPUT_FILE.exists():
+        raise FileExistsError("기존 결과 파일은 보존됩니다.")
+    load_dotenv(BASE_DIR / ".env")
+    KAKAO_API_KEY = os.getenv("KAKAO_REST_API_KEY")
+    if not KAKAO_API_KEY:
+        raise RuntimeError("카카오 인증정보가 없습니다.")
+    with DATA_FILE.open(encoding="utf-8") as stream:
+        hospitals = json.load(stream)
+    nearby_hospitals = find_nearby_hospitals(hospitals)
+    print("검색된 병원:", len(nearby_hospitals), "곳")
 
-for hospital in nearby_hospitals:
-    print("\n병원:", hospital["name"])
+    results = []
 
-    travel = get_travel_time(hospital)
+    for hospital in nearby_hospitals:
+        print("\n병원:", hospital["name"])
 
-    if travel is None:
-        print("이동시간 조회 실패")
+        travel = get_travel_time(hospital)
+
+        if travel is None:
+            print("이동시간 조회 실패")
+        else:
+            hospital.update(travel)
+            results.append(hospital)
+
+            print("도로 이동거리:", travel["distance_km"], "km")
+            print("예상 이동시간:", travel["duration_min"], "분")
+
+        print("의료자원 상태: 미확인")
+
+        time.sleep(0.2)
+
+    # ==========================================
+    # 7. 이동시간 기준 정렬
+    # ==========================================
+
+    results.sort(
+        key=lambda h: h["duration_min"]
+    )
+
+    for rank, hospital in enumerate(results, start=1):
+        hospital["rank"] = rank
+
+    print("\n========== 자동차 이동시간 비교 ==========\n")
+
+    if not results:
+        print("이동시간을 비교할 수 있는 병원이 없습니다.")
     else:
-        hospital.update(travel)
-        results.append(hospital)
+        for hospital in results:
+            print(
+                f"{hospital['rank']}순위: "
+                f"{hospital['name']} | "
+                f"{hospital['duration_min']}분 | "
+                f"{hospital['distance_km']}km"
+            )
 
-        print("도로 이동거리:", travel["distance_km"], "km")
-        print("예상 이동시간:", travel["duration_min"], "분")
+    # ==========================================
+    # 8. 결과 JSON 저장
+    # ==========================================
 
-    print("의료자원 상태: 미확인")
+    output = {
+        "patient": patient,
+        "search_radius_km": SEARCH_RADIUS_KM,
+        "ranking_type": "travel_time_only",
+        "medical_data_verified": False,
+        "recommendations": results,
+        "notice": (
+            "이 결과는 자동차 이동시간 비교용입니다. "
+            "응급실 병상과 중증진료 가능 여부는 미확인 상태이며, "
+            "실제 환자 수용 가능성을 의미하지 않습니다."
+        )
+    }
 
-    time.sleep(0.2)
 
-# ==========================================
-# 7. 이동시간 기준 정렬
-# ==========================================
-
-results.sort(
-    key=lambda h: h["duration_min"]
-)
-
-for rank, hospital in enumerate(results, start=1):
-    hospital["rank"] = rank
-
-print("\n========== 자동차 이동시간 비교 ==========\n")
-
-if not results:
-    print("이동시간을 비교할 수 있는 병원이 없습니다.")
-else:
-    for hospital in results:
-        print(
-            f"{hospital['rank']}순위: "
-            f"{hospital['name']} | "
-            f"{hospital['duration_min']}분 | "
-            f"{hospital['distance_km']}km"
+    with open(OUTPUT_FILE, "x", encoding="utf-8") as file:
+        json.dump(
+            output,
+            file,
+            ensure_ascii=False,
+            indent=2
         )
 
-# ==========================================
-# 8. 결과 JSON 저장
-# ==========================================
+    print("\n결과 저장:", OUTPUT_FILE.name)
+    print("※ 의료자원 및 병원 수용 가능 여부 미확인")
+    print("※ 실제 이송 판단에는 의료기관 및 119 확인 필요")
 
-output = {
-    "patient": patient,
-    "search_radius_km": SEARCH_RADIUS_KM,
-    "ranking_type": "travel_time_only",
-    "medical_data_verified": False,
-    "recommendations": results,
-    "notice": (
-        "이 결과는 자동차 이동시간 비교용입니다. "
-        "응급실 병상과 중증진료 가능 여부는 미확인 상태이며, "
-        "실제 환자 수용 가능성을 의미하지 않습니다."
-    )
-}
 
-OUTPUT_FILE = BASE_DIR / "real_hospital_routes.json"
-
-with open(OUTPUT_FILE, "w", encoding="utf-8") as file:
-    json.dump(
-        output,
-        file,
-        ensure_ascii=False,
-        indent=2
-    )
-
-print("\n결과 저장:", OUTPUT_FILE.name)
-print("※ 의료자원 및 병원 수용 가능 여부 미확인")
-print("※ 실제 이송 판단에는 의료기관 및 119 확인 필요")
+if __name__ == "__main__":
+    main()

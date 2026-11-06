@@ -19,7 +19,7 @@ class RegionalClientTests(unittest.TestCase):
         transport = Mock(side_effect=[xml("<item><hpid>A1</hpid><hvec> 0 </hvec><hvidate>20261105120000</hvidate></item>", 2, namespace=True),
                                       xml("<item><hpid>A2</hpid></item>", 2, page=2),
                                       xml("<item><hpid>A1</hpid><MKioskTy1>Y</MKioskTy1></item>")])
-        client = MedicalApiClient("local-test-placeholder", transport=transport, page_size=1, clock=lambda: NOW)
+        client = MedicalApiClient("local-test-placeholder", transport=transport, page_size=1, clock=lambda: NOW, severe_sm_type=1)
         resources = client.fetch_resources(REGION)
         severe = client.fetch_severe(REGION)
         self.assertEqual([x["hpid"] for x in resources], ["A1", "A2"])
@@ -27,6 +27,7 @@ class RegionalClientTests(unittest.TestCase):
         self.assertEqual(resources[0]["hvidate"], "20261105120000")
         self.assertEqual(resources[0]["_fetched_at_utc"], NOW.isoformat())
         self.assertEqual(severe[0]["MKioskTy1"], "Y")
+        self.assertEqual(transport.call_args_list[2].args[1]["SM_TYPE"], 1)
         self.assertTrue(transport.call_args_list[0].args[0].endswith("getEmrrmRltmUsefulSckbdInfoInqire"))
         self.assertTrue(transport.call_args_list[2].args[0].endswith("getSrsillDissAceptncPosblInfoInqire"))
         self.assertEqual([call.args[1]["pageNo"] for call in transport.call_args_list], [1, 2, 1])
@@ -53,7 +54,7 @@ class RegionalClientTests(unittest.TestCase):
         with self.assertRaises(MedicalApiError) as caught:
             MedicalApiClient("")
         self.assertEqual(caught.exception.code, "missing_credentials")
-        client = MedicalApiClient("local-test-placeholder", transport=Mock(return_value=xml("<item><hpid>A1</hpid></item>", 2)), page_size=1, max_pages=1)
+        client = MedicalApiClient("local-test-placeholder", transport=Mock(return_value=xml("<item><hpid>A1</hpid></item>", 2)), page_size=1, max_pages=1, severe_sm_type=1)
         with self.assertRaises(MedicalApiError) as caught:
             client.fetch_severe(REGION)
         self.assertEqual(caught.exception.code, "page_limit")

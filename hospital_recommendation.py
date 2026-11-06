@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from kakao_eta import EtaError, build_route_parameters, parse_eta_response
 from medical_data import FreshnessPolicy, normalize_count, normalize_dataset, normalize_severe_value, normalize_timestamps
 from medical_field_definitions import COUNT_FIELDS, SEVERE_FIELDS, SEVERE_MESSAGE_FIELDS
-from nearby_medical_data import build_nearby_medical_data
+from nearby_medical_data import build_nearby_medical_data, evaluation_clock
 
 CLASSIFICATION_LABELS = {"data_conditions_confirmed": "데이터상 조건 확인", "conditions_not_met": "조건 미충족", "information_unknown": "정보 미확인"}
 RESOURCE_FIELDS = {key: (source, label) for source, (key, label, page) in COUNT_FIELDS.items()}
@@ -67,7 +67,7 @@ def _now(value):
 
 def _source_gate(block, hospital_id, *, severe, now, policy, simulation):
     cached = block.get("verification", {}).get("unknown_reasons", [])
-    reasons = [r for r in cached if isinstance(r, str) and (r.startswith("api_") or r in ("region_unresolved", "unexpected_query_region"))]
+    reasons = [r for r in cached if isinstance(r, str) and (r.startswith("api_") or r in ("region_unresolved", "unexpected_query_region", "filtered_query_not_returned"))]
     rows = block.get("raw_records", [])
     status = block.get("record_status")
     raw = rows[0] if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict) else {}
@@ -116,6 +116,7 @@ def _reason_message(code):
         "source_time_future": "원천 갱신 시각이 허용 범위를 넘어 미래입니다.",
         "collection_stale": "API 수집 자료가 설정된 유효기간을 넘었습니다.",
         "record_missing": "해당 병원의 의료정보 원본 행이 없습니다.",
+        "filtered_query_not_returned": "시술 필터 조회에 포함되지 않았습니다. 진료 불가로 해석하지 않았습니다.",
         "duplicate_hpid": "중복 병원 ID의 원본 중 하나를 임의로 선택하지 않았습니다.",
         "field_conflict": "동일 필드의 원본 값이 충돌합니다.",
         "field_definition_unverified": "필드의 공식 정의가 확인되지 않았습니다.",
@@ -240,36 +241,68 @@ def _limit(value):
         raise ValueError("Recommendation limit must be an integer from 1 to 5")
 
 
-def recommend_from_nearby_data(nearby, patient, *, eta_client, recommendation_limit=5, now=None, policy=None, simulation=False):
+def recommend_from_nearby_data(nearby, patient, *, eta_client, recommendation_limit=5, now=None, policy=None, simulation=False, clock=None):
     _limit(recommendation_limit)
-    now, policy = _now(now), policy or FreshnessPolicy()
+    read_time = evaluation_clock(now, clock)
+    started, policy = read_time(), policy or FreshnessPolicy()
     patient = patient if isinstance(patient, PatientRequirements) else PatientRequirements.from_dict(patient)
     if (nearby.get("data_mode") == "synthetic") != simulation:
         raise ValueError("Synthetic data requires explicit simulation mode and cannot mix with real data")
     position = {"latitude": patient.latitude, "longitude": patient.longitude}
     if nearby.get("position") != position:
         raise ValueError("Nearby search position does not match patient position")
+    candidates = nearby.get("candidates", [])
+    if not isinstance(candidates, list):
+        raise ValueError("Candidates must be an array")
+    indexed, invalid = {}, []
+    for index, hospital in enumerate(candidates):
+        hpid = hospital.get("hospital_id") if isinstance(hospital, dict) else None
+        if not isinstance(hpid, str) or not hpid or hpid.strip() != hpid:
+            invalid.append({"index": index, "reason": "invalid_hpid", "raw": copy.deepcopy(hospital)})
+        else:
+            indexed.setdefault(hpid, []).append(hospital)
+    duplicates = {key: copy.deepcopy(rows) for key, rows in indexed.items() if len(rows) > 1}
+    unique = [rows[0] for rows in indexed.values() if len(rows) == 1]
+    validation = copy.deepcopy(nearby.get("validation", {}))
+    validation["recommendation_candidates"] = {"duplicate_ids": sorted(duplicates), "duplicate_records": duplicates, "invalid_records": invalid}
+    routes = {}
+    # Each unique hospital gets at most one route attempt. Reclassify ALL rows
+    # after those requests, so elapsed time cannot leave stale positives ranked.
+    # A previously future observation may become valid while another route runs;
+    # bounded extra rounds allow that candidate a route without retrying failures.
+    while True:
+        evaluated_at = read_time()
+        evaluated_rows = [classify_hospital(hospital, patient, now=evaluated_at, policy=policy, simulation=simulation,
+                                          data_mode=nearby.get("data_mode")) for hospital in unique]
+        pending = [h for h in evaluated_rows if h["classification"] == "data_conditions_confirmed" and h["hospital_id"] not in routes]
+        if not pending:
+            break
+        for evaluated in pending:
+            try:
+                eta = eta_client.get_eta(position.copy(), copy.deepcopy(evaluated))
+                if not isinstance(eta, dict):
+                    raise EtaError("invalid_response")
+                checked = parse_eta_response({"routes": [{"result_code": 0, "summary": {"duration": eta.get("duration_seconds"), "distance": eta.get("distance_m")}}]})
+                checked["fetched_at_utc"] = eta.get("fetched_at_utc")
+                routes[evaluated["hospital_id"]] = {"eta": checked, "route_status": "success"}
+            except Exception as error:
+                code = str(error) if isinstance(error, EtaError) and str(error) in ("transport_error", "invalid_response", "route_unavailable", "invalid_summary") else "eta_query_failed"
+                routes[evaluated["hospital_id"]] = {"eta": None, "route_status": "failed", "route_failure_reason": code}
     groups = {"recommendations": [], "unmet_conditions": [], "unknown_information": [], "eta_failures": [], "qualified_not_selected": []}
     successful, qualified = [], 0
-    for hospital in nearby.get("candidates", []):
-        evaluated = classify_hospital(hospital, patient, now=now, policy=policy, simulation=simulation, data_mode=nearby.get("data_mode"))
+    for evaluated in evaluated_rows:
+        route = routes.get(evaluated["hospital_id"])
+        if route:
+            evaluated.update(copy.deepcopy(route))
         state = evaluated["classification"]
         if state != "data_conditions_confirmed":
             groups["unmet_conditions" if state == "conditions_not_met" else "unknown_information"].append(evaluated)
-            continue
-        qualified += 1
-        try:
-            eta = eta_client.get_eta(position.copy(), copy.deepcopy(evaluated))
-            if not isinstance(eta, dict):
-                raise EtaError("invalid_response")
-            checked = parse_eta_response({"routes": [{"result_code": 0, "summary": {"duration": eta.get("duration_seconds"), "distance": eta.get("distance_m")}}]})
-            checked["fetched_at_utc"] = eta.get("fetched_at_utc")
-            evaluated.update(eta=checked, route_status="success")
-            successful.append(evaluated)
-        except Exception as error:
-            code = str(error) if isinstance(error, EtaError) and str(error) in ("transport_error", "invalid_response", "route_unavailable", "invalid_summary") else "eta_query_failed"
-            evaluated.update(eta=None, route_status="failed", route_failure_reason=code)
-            groups["eta_failures"].append(evaluated)
+        else:
+            qualified += 1
+            if route["route_status"] == "success":
+                successful.append(evaluated)
+            else:
+                groups["eta_failures"].append(evaluated)
     successful.sort(key=lambda h: (h["eta"]["duration_seconds"], h["eta"]["distance_m"], h["hospital_id"]))
     groups["recommendations"] = successful[:recommendation_limit]
     for rank, hospital in enumerate(groups["recommendations"], 1):
@@ -278,29 +311,34 @@ def recommend_from_nearby_data(nearby, patient, *, eta_client, recommendation_li
     for hospital in groups["qualified_not_selected"]:
         hospital["selection_reason"] = "outside_top_limit"
     mode = getattr(eta_client, "mode", "injected_eta_provider")
-    return {"schema_version": "recommendations-1.0", "generated_at_utc": now.isoformat(), "patient": patient.to_dict(),
+    timing = copy.deepcopy(nearby.get("timing", {}))
+    timing.setdefault("request_started_at_utc", started.isoformat())
+    timing.update(recommendation_started_at_utc=started.isoformat(), final_evaluated_at_utc=evaluated_at.isoformat(),
+                  evaluation_mode="fixed" if now is not None else "live_clock")
+    return {"schema_version": "recommendations-1.0", "generated_at_utc": evaluated_at.isoformat(), "patient": patient.to_dict(), "timing": timing,
             "data_context": {"is_simulation": simulation, "medical_mode": nearby.get("data_mode"), "eta_mode": mode if isinstance(mode, str) else "injected_eta_provider"},
             "acceptance_status": "not_assessed", "ranking_type": "confirmed_data_then_car_eta",
             "result_status": "recommendations_available" if groups["recommendations"] else "no_confirmed_route",
             "candidate_limit": nearby.get("candidate_limit"), "recommendation_limit": recommendation_limit,
             "search": {key: copy.deepcopy(nearby.get(key)) for key in ("position", "input_count", "candidate_count", "search_radius_km", "search_radii_km")},
             "policy": {"max_age_seconds": policy.max_age_seconds, "max_future_skew_seconds": policy.max_future_skew_seconds, "source_timezone_assumption": str(policy.source_timezone)},
-            "counts": {"evaluated": len(nearby.get("candidates", [])), "data_conditions_confirmed": qualified, "eta_attempted": qualified,
+            "counts": {"evaluated": len(unique), "quarantined_candidates": len(candidates) - len(unique), "data_conditions_confirmed": qualified, "eta_attempted": len(routes),
                        **{key: len(value) for key, value in groups.items()}},
-            "medical_queries": copy.deepcopy(nearby.get("queries", [])), "validation": copy.deepcopy(nearby.get("validation", {})),
+            "medical_queries": copy.deepcopy(nearby.get("queries", [])), "validation": validation,
             "notice": "보고된 요청 자원·시술 조건과 자동차 ETA를 비교한 결과이며 실제 수술·진료 시행이나 환자 수용을 확정하지 않습니다.",
             **groups}
 
 
 def recommend_nearby(patient, hospitals, *, medical_client, eta_client, candidate_limit=20, recommendation_limit=5,
-                     search_radii_km=(20, 50, 100), region_overrides=None, now=None, policy=None, simulation=False):
+                     search_radii_km=(20, 50, 100), region_overrides=None, now=None, policy=None, simulation=False, clock=None):
     _limit(recommendation_limit)
     if type(simulation) is not bool or (getattr(medical_client, "mode", None) == "synthetic") != simulation:
         raise ValueError("Medical provider provenance does not match simulation mode")
     patient = patient if isinstance(patient, PatientRequirements) else PatientRequirements.from_dict(patient)
-    now, policy = _now(now), policy or FreshnessPolicy()
+    policy = policy or FreshnessPolicy()
+    read_time = evaluation_clock(now, clock)
     nearby = build_nearby_medical_data(hospitals, patient.latitude, patient.longitude, client=medical_client,
                 candidate_limit=candidate_limit, final_limit=recommendation_limit, search_radii_km=search_radii_km,
-                region_overrides=region_overrides, now=now, policy=policy)
+                region_overrides=region_overrides, now=now, policy=policy, clock=read_time)
     return recommend_from_nearby_data(nearby, patient, eta_client=eta_client, recommendation_limit=recommendation_limit,
-                                      now=now, policy=policy, simulation=simulation)
+                                      now=now, policy=policy, simulation=simulation, clock=read_time)
