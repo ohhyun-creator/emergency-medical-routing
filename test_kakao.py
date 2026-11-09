@@ -2,22 +2,14 @@
 import os
 import json
 import time
-import requests
-from dotenv import load_dotenv
+from pathlib import Path
 
 # ==========================================
 # 1. API 키 및 테스트 데이터 불러오기
 # ==========================================
 
-load_dotenv()
-
-API_KEY = os.getenv("KAKAO_REST_API_KEY")
-
-if not API_KEY:
-    raise RuntimeError(".env 파일에 API 키가 없습니다.")
-
-with open("hospitals.json", "r", encoding="utf-8") as f:
-    hospitals = json.load(f)
+API_KEY = None
+BASE_DIR = Path(__file__).resolve().parent
 
 # 환자 위치: 개발용 테스트 좌표
 patient = {
@@ -34,6 +26,7 @@ API_URL = "https://apis-navi.kakaomobility.com/v1/directions"
 # ==========================================
 
 def get_travel_time(hospital):
+    import requests
     params = {
         "origin": (
             f"{patient['longitude']},"
@@ -85,7 +78,7 @@ def get_travel_time(hospital):
         print(
             "API 오류:",
             hospital["name"],
-            error
+            type(error).__name__
         )
         return None
 
@@ -115,66 +108,80 @@ def check_hospital(hospital):
 # 4. 전체 병원 조회 및 추천
 # ==========================================
 
-results = []
+def main():
+    from dotenv import load_dotenv
+    global API_KEY
+    load_dotenv(BASE_DIR / ".env")
+    API_KEY = os.getenv("KAKAO_REST_API_KEY")
+    if not API_KEY:
+        raise RuntimeError("카카오 인증정보가 없습니다.")
+    with (BASE_DIR / "hospitals.json").open(encoding="utf-8") as stream:
+        hospitals = json.load(stream)
 
-print("\n========== 병원별 분석 결과 ==========\n")
+    results = []
 
-for hospital in hospitals:
-    print(f"병원: {hospital['name']}")
+    print("\n========== 병원별 분석 결과 ==========\n")
 
-    travel = get_travel_time(hospital)
-    reasons = check_hospital(hospital)
+    for hospital in hospitals:
+        print(f"병원: {hospital['name']}")
 
-    if travel:
-        print(
-            f"도로 이동거리: "
-            f"{travel['distance_km']:.2f} km"
-        )
-        print(
-            f"예상 이동시간: "
-            f"{travel['duration_min']:.1f} 분"
-        )
+        travel = get_travel_time(hospital)
+        reasons = check_hospital(hospital)
+
+        if travel:
+            print(
+                f"도로 이동거리: "
+                f"{travel['distance_km']:.2f} km"
+            )
+            print(
+                f"예상 이동시간: "
+                f"{travel['duration_min']:.1f} 분"
+            )
+        else:
+            print("예상 이동시간: 조회 실패")
+
+        if reasons:
+            print("의료조건: 미충족")
+            print("사유:", ", ".join(reasons))
+        else:
+            print("의료조건: 충족 (가상 데이터 기준)")
+
+        if not reasons and travel is not None:
+            results.append({
+                "name": hospital["name"],
+                "distance_km": travel["distance_km"],
+                "duration_min": travel["duration_min"]
+            })
+
+        print("-" * 40)
+
+        # 요청을 짧은 간격으로 순차 실행
+        time.sleep(0.2)
+
+
+    # ==========================================
+    # 5. 조건 충족 병원 추천 순위
+    # ==========================================
+
+    results.sort(
+        key=lambda hospital: hospital["duration_min"]
+    )
+
+    print("\n========== 추천 결과 ==========\n")
+
+    if not results:
+        print("추천 가능한 후보 병원이 없습니다.")
     else:
-        print("예상 이동시간: 조회 실패")
+        for rank, hospital in enumerate(results, start=1):
+            print(
+                f"{rank}순위: {hospital['name']} "
+                f"| {hospital['duration_min']:.1f}분 "
+                f"| {hospital['distance_km']:.2f}km"
+            )
 
-    if reasons:
-        print("의료조건: 미충족")
-        print("사유:", ", ".join(reasons))
-    else:
-        print("의료조건: 충족 (가상 데이터 기준)")
-
-    if not reasons and travel is not None:
-        results.append({
-            "name": hospital["name"],
-            "distance_km": travel["distance_km"],
-            "duration_min": travel["duration_min"]
-        })
-
-    print("-" * 40)
-
-    # 요청을 짧은 간격으로 순차 실행
-    time.sleep(0.2)
+        print("\n※ 가상 데이터 기반 추천 결과입니다.")
+        print("※ 실제 환자 수용 가능 여부는 의료기관 확인이 필요합니다.")
 
 
-# ==========================================
-# 5. 조건 충족 병원 추천 순위
-# ==========================================
-
-results.sort(
-    key=lambda hospital: hospital["duration_min"]
-)
-
-print("\n========== 추천 결과 ==========\n")
-
-if not results:
-    print("추천 가능한 후보 병원이 없습니다.")
-else:
-    for rank, hospital in enumerate(results, start=1):
-        print(
-            f"{rank}순위: {hospital['name']} "
-            f"| {hospital['duration_min']:.1f}분 "
-            f"| {hospital['distance_km']:.2f}km"
-        )
-
-    print("\n※ 가상 데이터 기반 추천 결과입니다.")
-    print("※ 실제 환자 수용 가능 여부는 의료기관 확인이 필요합니다.")
+if __name__ == "__main__":
+    main()

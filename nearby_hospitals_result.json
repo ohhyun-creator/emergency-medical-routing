@@ -1,0 +1,81 @@
+{
+  "patient": {
+    "latitude": 37.4024648,
+    "longitude": 127.1076419
+  },
+  "ranking_type": "travel_time_only",
+  "medical_conditions_verified": false,
+  "hospitals": [
+    {
+      "hospital_id": "A2100030",
+      "name": "차의과학대학교분당차병원",
+      "address": "경기도 성남시 분당구 야탑로 59 (야탑동)",
+      "phone": "031-780-5000",
+      "latitude": 37.4101145912911,
+      "longitude": 127.125083678928,
+      "straight_distance_km": 1.76,
+      "medical_status": "unknown",
+      "distance_km": 2.3,
+      "duration_min": 9.6,
+      "route_status": "success",
+      "rank": 1
+    },
+    {
+      "hospital_id": "A2100025",
+      "name": "대진의료재단분당제생병원",
+      "address": "경기도 성남시 분당구 서현로180번길 20 (서현동)",
+      "phone": "031-779-0114",
+      "latitude": 37.387871379956906,
+      "longitude": 127.12132819639598,
+      "straight_distance_km": 2.02,
+      "medical_status": "unknown",
+      "distance_km": 3.47,
+      "duration_min": 10.3,
+      "route_status": "success",
+      "rank": 2
+    },
+    {
+      "hospital_id": "A2100016",
+      "name": "순천의료재단성남정병원",
+      "address": "경기도 성남시 수정구 수정로 76, 지하3~9층 (수진동)",
+      "phone": "031-750-6000",
+      "latitude": 37.43962497395649,
+      "longitude": 127.12863916535001,
+      "straight_distance_km": 4.53,
+      "medical_status": "unknown",
+      "distance_km": 5.78,
+      "duration_min": 13.8,
+      "route_status": "success",
+      "rank": 3
+    },
+    {
+      "hospital_id": "A2115807",
+      "name": "성모윌병원",
+      "address": "경기도 성남시 수정구 성남대로 1171, 삼성화재빌딩 1층일부, 2~9층 (수진동)",
+      "phone": "031-751-2075",
+      "latitude": 37.4344473895,
+      "longitude": 127.1282853418,
+      "straight_distance_km": 4.0,
+      "medical_status": "unknown",
+      "distance_km": 5.76,
+      "duration_min": 14.2,
+      "route_status": "success",
+      "rank": 4
+    },
+    {
+      "hospital_id": "A2100258",
+      "name": "국군수도병원",
+      "address": "경기도 성남시 분당구 새마을로177번길 81 (율동)",
+      "phone": "031-725-6075",
+      "latitude": 37.39186666666668,
+      "longitude": 127.14858611111111,
+      "straight_distance_km": 3.8,
+      "medical_status": "unknown",
+      "distance_km": 6.96,
+      "duration_min": 18.0,
+      "route_status": "success",
+      "rank": 5
+    }
+  ],
+  "notice": "의료조건은 미확인 상태입니다. 실제 병원 수용 가능 여부는 별도 확인이 필요합니다."
+}

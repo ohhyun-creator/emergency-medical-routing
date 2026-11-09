@@ -1,0 +1,77 @@
+{
+  "patient": {
+    "latitude": 37.4024648,
+    "longitude": 127.1076419
+  },
+  "search_radius_km": 50,
+  "ranking_type": "travel_time_only",
+  "medical_data_verified": false,
+  "recommendations": [
+    {
+      "hospital_id": "A2100122",
+      "name": "(의)효심의료재단용인서울병원",
+      "address": "경기도 용인시 처인구 고림로 81 (고림동)",
+      "phone": "031-337-0114",
+      "latitude": 37.240316373,
+      "longitude": 127.2144914405,
+      "straight_distance_km": 20.355750547783085,
+      "medical_status": "unknown",
+      "distance_km": 28.0,
+      "duration_min": 33.9,
+      "rank": 1
+    },
+    {
+      "hospital_id": "A2100019",
+      "name": "(의)영문의료재단다보스병원",
+      "address": "경기도 용인시 처인구 백옥대로1082번길 18, 다보스종합병원 (김량장동)",
+      "phone": "031-8021-2114",
+      "latitude": 37.234641294534285,
+      "longitude": 127.21049868474802,
+      "straight_distance_km": 20.75979772372246,
+      "medical_status": "unknown",
+      "distance_km": 28.75,
+      "duration_min": 35.2,
+      "rank": 2
+    },
+    {
+      "hospital_id": "A1400008",
+      "name": "(의)성세의료재단 뉴성민병원",
+      "address": "인천광역시 서해구 신석로 70 (석남동 523-1번지)  (석남동)",
+      "phone": "032-726-1000",
+      "latitude": 37.5089936801167,
+      "longitude": 126.669478649026,
+      "straight_distance_km": 40.44956205030983,
+      "medical_status": "unknown",
+      "distance_km": 49.09,
+      "duration_min": 57.1,
+      "rank": 3
+    },
+    {
+      "hospital_id": "A1400015",
+      "name": "가톨릭관동대학교국제성모병원",
+      "address": "인천광역시 서해구 심곡로100번길 25 (심곡동, 인천국제성모병원)",
+      "phone": "1600-8291",
+      "latitude": 37.542372653918065,
+      "longitude": 126.68360486878781,
+      "straight_distance_km": 40.52592870200505,
+      "medical_status": "unknown",
+      "distance_km": 54.3,
+      "duration_min": 57.7,
+      "rank": 4
+    },
+    {
+      "hospital_id": "A1403699",
+      "name": "(의)성세의료재단 영종국제병원",
+      "address": "인천광역시 영종구 하늘별빛로65번길 7-9, 3,4층 (중산동)",
+      "phone": "032-721-3003",
+      "latitude": 37.48847125467195,
+      "longitude": 126.56466845236999,
+      "straight_distance_km": 48.87900399668067,
+      "medical_status": "unknown",
+      "distance_km": 64.72,
+      "duration_min": 67.2,
+      "rank": 5
+    }
+  ],
+  "notice": "이 결과는 자동차 이동시간 비교용입니다. 응급실 병상과 중증진료 가능 여부는 미확인 상태이며, 실제 환자 수용 가능성을 의미하지 않습니다."
+}
