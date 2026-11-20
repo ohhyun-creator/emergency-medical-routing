@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"], "incremental": false },
+  "include": ["src", "capacitor.config.ts", "vite.config.ts", "../lib/native-runtime.ts"],
+  "exclude": ["node_modules", "dist", "android", "ios"]
+}

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GoldenTime119</string>
+    <string name="title_activity_main">GoldenTime119</string>
+    <string name="package_name">kr.goldentime119.transport</string>
+    <string name="custom_url_scheme">kr.goldentime119.transport</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">이송 지원 위치 추적</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#126b5e</string>
+</resources>
