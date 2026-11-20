@@ -7,6 +7,22 @@
 - 이 저장소의 Docker 버전은 별도 실행 환경입니다. 위 웹사이트와 설치된 APK의 서버를 자동으로 바꾸지 않습니다.
 - iOS 빌드·배포는 이번 제출 범위에서 제외했습니다. 기존 생성 프로젝트는 이력 보존용입니다.
 
+## 핵심 코드 바로가기
+
+처음 보는 경우 메인 화면부터 읽고, 궁금한 기능의 파일로 이동하세요. 실행만 하려면 아래의 **1. 처음 실행하기**부터 따라 하면 됩니다.
+
+| 확인할 내용 | 파일 |
+|---|---|
+| 메인 메뉴·응급실 화면 | [app/dashboard.tsx](app/dashboard.tsx) |
+| 병·의원 검색 | [app/clinic-dashboard.tsx](app/clinic-dashboard.tsx) |
+| 약국·AED 검색 | [app/facility-dashboard.tsx](app/facility-dashboard.tsx) |
+| 구급차 이송 보조 | [app/transport-dashboard.tsx](app/transport-dashboard.tsx) |
+| 챗봇 화면 | [app/site-assistant.tsx](app/site-assistant.tsx) |
+| 서버 시작·요청 처리 | [portable/server/index.mjs](portable/server/index.mjs) |
+| SQL 테이블 구조 | [portable/server/schema.sql](portable/server/schema.sql) |
+
+`mobile/`의 플랫폼 생성 파일과 테스트·설정 파일은 해당 부분을 수정하거나 검증할 때 확인하면 됩니다.
+
 ## 1. 처음 실행하기 — API 키 없이 시연
 
 이 절차는 **내 컴퓨터에서 실행하는 방법**입니다. 다른 사람에게 접속 주소를 제공하는 공개 배포는 [배포 안내](docs/deployment.md)를 따릅니다. 시연 모드에는 합성 기관만 들어 있으며 실제 의료기관 검색은 2절의 설정이 필요합니다.

@@ -1,5 +1,17 @@
 'use client';
 
+/**
+ * 화면 코드 읽는 순서
+ * 1. Dashboard: 상단 메뉴와 화면 전환, 챗봇의 검색 화면 이동을 연결합니다.
+ * 2. EmergencyDashboard: 응급실 지역 검색, 자동 갱신, 병상 카드 표시를 담당합니다.
+ * 3. 다른 기능은 아래 파일에서 확인합니다.
+ *    - clinic-dashboard.tsx: 병·의원 검색
+ *    - facility-dashboard.tsx: 약국·AED 검색
+ *    - transport-dashboard.tsx: 구급차 이송 보조
+ *    - site-assistant.tsx: 챗봇 화면
+ * 공공데이터 처리 로직은 ../lib/, 독립 서버와 SQL 처리는 ../portable/server/에 있습니다.
+ */
+
 import useLocationSearch from './use-location-search';
 import SiteAssistant from './site-assistant';
 import type {AssistantContext,AssistantRequest} from './assistant-context';
