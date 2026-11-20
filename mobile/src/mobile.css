@@ -1,0 +1,5 @@
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.mobile-status{background:#edf4f0;padding:8px 14px;font-size:11px;color:#285748;line-height:1.5}
+@media(max-width:760px){.crew-care-choices label,.crew-needs label,.outline,.primary{min-height:44px}.crew-layout{gap:14px}.frame{width:calc(100% - 24px)}}
+
+.mobile-location-error{padding:12px;background:#fff1e8;color:#893f20;line-height:1.7}.mobile-location-error button{display:block;margin-top:8px;padding:10px}
