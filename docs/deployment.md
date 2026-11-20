@@ -1,7 +1,7 @@
 # Docker 실행·공개 배포·복구
 
 ## 로컬 재현
-README의 클론 → `.env` 작성 → `docker compose up --build -d --wait` 순서를 따른다. DB 5432 포트는 호스트에 공개하지 않는다. 웹도 기본적으로 127.0.0.1에만 바인딩된다. 포트를 바꾸면 `APP_PORT`와 `PUBLIC_ORIGIN`을 함께 바꾼다. 다른 컴퓨터/휴대폰에서 GPS를 사용하려면 HTTPS가 필요하다.
+[README의 처음 실행하기](../README.md#1-처음-실행하기--api-키-없이-시연)의 클론 → `.env` 작성 → `docker compose up --build -d --wait` 순서를 따른다. DB 5432 포트는 호스트에 공개하지 않는다. 웹도 기본적으로 127.0.0.1에만 바인딩된다. 포트를 바꾸면 `APP_PORT`와 `PUBLIC_ORIGIN`을 함께 바꾼다. 다른 컴퓨터/휴대폰에서 GPS를 사용하려면 HTTPS가 필요하다.
 
 초기 비밀번호는 URL 안전한 영문/숫자 32자 이상으로 설정한다. 기존 볼륨을 둔 채 `.env`의 DB 비밀번호만 바꾸면 PostgreSQL 내부 비밀번호가 바뀌지 않아 연결이 실패한다. DB 사용자 비밀번호 변경과 환경설정을 함께 처리하거나 별도 테스트 볼륨에서 다시 시작한다.
 
@@ -35,7 +35,8 @@ docker compose cp db:/tmp/goldentime.dump ./goldentime.dump
 
 ```sh
 docker compose cp ./goldentime.dump db:/tmp/goldentime.dump
-# 비어 있는 별도 DB goldentime_restore를 준비한 뒤:
+# 최초 1회, 복원용 새 DB를 생성한다. 이미 있는 DB라면 삭제하지 말고 다른 이름을 사용한다.
+docker compose exec db createdb -U goldentime goldentime_restore
 docker compose exec db pg_restore -U goldentime -d goldentime_restore --no-owner /tmp/goldentime.dump
 ```
 

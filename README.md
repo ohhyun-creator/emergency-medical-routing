@@ -7,45 +7,121 @@
 - 이 저장소의 Docker 버전은 별도 실행 환경입니다. 위 웹사이트와 설치된 APK의 서버를 자동으로 바꾸지 않습니다.
 - iOS 빌드·배포는 이번 제출 범위에서 제외했습니다. 기존 생성 프로젝트는 이력 보존용입니다.
 
-## 1. API 키 없이 실행하기 — 권장 첫 확인
+## 1. 처음 실행하기 — API 키 없이 시연
 
-필수: Git, Docker Engine 또는 Docker Desktop, Docker Compose v2. 두 컨테이너를 위한 메모리 여유가 필요합니다. 처음 실행할 때 Node/PostgreSQL 이미지와 npm 패키지를 내려받으므로 인터넷이 필요합니다.
+이 절차는 **내 컴퓨터에서 실행하는 방법**입니다. 다른 사람에게 접속 주소를 제공하는 공개 배포는 [배포 안내](docs/deployment.md)를 따릅니다. 시연 모드에는 합성 기관만 들어 있으며 실제 의료기관 검색은 2절의 설정이 필요합니다.
 
-기본 브랜치 `main`을 제출용 최신 소스로 사용합니다. 변경은 기능 브랜치와 PR에서 검증합니다. 비공개 저장소이므로 GitHub 접근 권한이 필요합니다.
+### 1-1. 준비물 확인
+
+- [Git](https://git-scm.com/downloads): GitHub에서 소스를 내려받는 도구입니다.
+- [Docker Desktop](https://docs.docker.com/desktop/): Windows/macOS에서는 설치 후 앱을 실행해 둡니다. Windows에서 WSL 2 설치·업데이트를 요청하면 Docker 안내에 따라 완료합니다. Linux에서는 Docker Engine과 Compose 플러그인을 설치해도 됩니다.
+- 인터넷 연결: 최초 실행 시 실행 이미지와 패키지를 내려받습니다.
+- GitHub 저장소 접근 권한: 현재 저장소는 비공개입니다. 제3자에게 재현을 요청할 때는 저장소 소유자가 해당 사용자를 초대해야 합니다.
+
+Windows는 **PowerShell**, macOS/Linux는 **터미널**에서 다음을 한 줄씩 실행합니다.
+
+```sh
+git --version
+docker --version
+docker compose version
+```
+
+각 명령에 버전이 표시되면 준비된 것입니다. Docker 방식에서는 Node.js와 PostgreSQL을 PC에 따로 설치하지 않습니다.
+
+### 1-2. 소스 내려받기
 
 ```sh
 git clone https://github.com/ohhyun-creator/emergency-medical-routing.git
 cd emergency-medical-routing
-cp .env.example .env
-# Windows PowerShell: Copy-Item .env.example .env
 ```
 
-`.env`의 `POSTGRES_PASSWORD`를 영문 대소문자와 숫자로만 구성된 32자 이상의 임의 값으로 바꿉니다. URL 구분자 오류를 피하려는 규칙입니다. 나머지는 기본값으로 둡니다.
+이후 명령은 모두 이 폴더에서 실행합니다. `main`이 제출용 최신 소스입니다. `Repository not found`가 나오면 주소와 로그인 계정의 저장소 접근 권한을 확인합니다. GitHub에서 Download ZIP으로 받았다면 압축을 풀고 `compose.yaml`이 있는 폴더를 터미널에서 엽니다.
+
+### 1-3. 설정 파일 만들기
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+macOS/Linux:
+
+```sh
+cp .env.example .env
+```
+
+macOS/Linux에서는 생성한 `.env`를 텍스트 편집기로 엽니다. 숨김 파일이므로 파일 목록에 보이지 않을 수 있습니다.
+
+`.env`에서 **`POSTGRES_PASSWORD=` 뒤의 예시 값을 자신만의 영문 대소문자·숫자 조합 32자 이상으로 교체**하고 저장합니다. URL 구분자 오류를 피하기 위해 특수문자는 사용하지 않습니다. 파일명이 `.env.txt`가 되지 않도록 확인합니다.
+
+첫 실행에는 다음 기본값을 유지하고 API 키 칸은 비워 둡니다.
+
+```dotenv
+DATA_MODE=demo
+APP_PORT=3000
+PUBLIC_ORIGIN=http://localhost:3000
+```
+
+`.env`는 개인 설정 파일입니다. 실제 비밀번호·키가 들어 있는 파일을 GitHub에 올리지 않습니다.
+
+### 1-4. 실행하고 접속하기
 
 ```sh
 docker compose up --build -d --wait
+docker compose ps
 ```
 
-브라우저에서 **http://localhost:3000** 에 접속합니다. 상단에 **시연용 합성 데이터** 안내가 보여야 합니다. 지역은 **서울특별시 → 종로구**, 병·의원 진료과는 **내과 또는 이비인후과**를 선택합니다. 약국·AED 탭도 확인할 수 있습니다.
+첫 빌드는 다운로드가 필요해 시간이 걸릴 수 있습니다. `app`과 `db`가 모두 실행되고 상태에 `healthy`가 표시되는지 확인합니다. 브라우저에서 **http://localhost:3000** 을 엽니다.
 
-시연 기관은 실제 기관이 아닙니다. 전화·외부 이동·실제 경로·내비 연결을 제공하지 않으며, GPS 대신 지역 검색으로 확인합니다. 실제 병상처럼 보이는 가짜 최신값을 만들지 않습니다. 타 지역이나 없는 조건은 빈 결과가 정상입니다. 지도 배경은 외부 지도 서비스와 인터넷에 의존할 수 있습니다.
+| 확인할 항목 | 정상 결과 |
+|---|---|
+| 첫 화면 | 시연용 합성 데이터 안내가 표시됨 |
+| 지역 검색 | 서울특별시 → 종로구 선택 시 시연 기관 조회 가능 |
+| 병·의원 진료과 | 내과 또는 이비인후과로 시연 결과 확인 가능 |
+| 약국·AED | 해당 탭에서 시연 정보 확인 가능 |
+| http://localhost:3000/api/health | HTTP 200으로 앱·DB 상태 응답 |
 
-DB 테이블은 서버 시작 시 자동 생성되고, 시연용 병원·약국·AED 데이터가 정상 API/저장 경로를 거쳐 들어갑니다. 재실행해도 중복 기관이 쌓이지 않습니다.
+시연 기관은 실제 기관이 아닙니다. 전화·실제 경로·내비 연결은 제공하지 않으며 GPS 대신 지역 검색으로 확인합니다. 타 지역이나 없는 조건의 빈 결과는 정상입니다. 지도 배경은 외부 지도 서비스와 인터넷에 의존할 수 있습니다. health 성공은 외부 공공데이터 API 승인까지 확인한 결과는 아닙니다.
+
+### 1-5. DB 저장 확인하기 — 선택
+
+DB와 테이블은 자동으로 준비됩니다. 다음 명령으로 저장된 시연 기관을 확인할 수 있습니다.
 
 ```sh
-curl http://localhost:3000/api/health
-curl 'http://localhost:3000/api/hospitals?region=all'
 docker compose exec db psql -U goldentime -d goldentime -c "SELECT mode,kind,name FROM institutions;"
 ```
 
-`storage.source`는 최초 수집 시 `synthetic`, 유효한 저장 결과를 다시 읽으면 `postgres`입니다. 데이터는 이름이 붙은 Docker 볼륨에 보존됩니다.
+병원·약국·AED 시연 기관이 표시됩니다. `/api/hospitals?region=all` 응답의 `storage.source`는 합성 데이터 수집 시 `synthetic`, 유효한 SQL 저장 결과를 다시 읽으면 `postgres`입니다. 시작 시 미리 저장되므로 첫 브라우저 요청부터 `postgres`가 나올 수도 있습니다.
+
+### 1-6. 종료하고 다시 실행하기
+
+종료:
 
 ```sh
 docker compose down
-# 다시 실행: docker compose up -d --wait
 ```
 
-**`docker compose down -v`는 DB 볼륨까지 삭제합니다. 초기화할 때만 사용하세요.**
+다시 실행:
+
+```sh
+docker compose up -d --wait
+```
+
+DB 데이터는 Docker 볼륨에 남습니다. **`docker compose down -v`는 DB 데이터까지 삭제하므로 일반 종료에 사용하지 않습니다.**
+
+### 1-7. 실행이 안 될 때
+
+| 증상 | 확인·해결 방법 |
+|---|---|
+| `git` / `docker` 명령을 찾지 못함 | 해당 도구 설치 후 터미널을 새로 열기 |
+| Docker daemon 연결 실패 | Docker Desktop이 실행 중인지 확인 |
+| `.env` 또는 비밀번호 설정 오류 | 현재 폴더에 `compose.yaml`과 `.env`가 있는지, 파일명이 `.env.txt`는 아닌지 확인 |
+| 3000 포트 사용 중 | `.env`의 `APP_PORT=3001`, `PUBLIC_ORIGIN=http://localhost:3001`을 함께 설정하고 실행 명령을 다시 실행. 브라우저 주소도 3001로 변경 |
+| 컨테이너가 unhealthy 또는 종료됨 | `docker compose logs --tail=100 app db`로 오류 확인. 로그 공유 전 키·개인정보 제거 |
+| DB 비밀번호 변경 후 연결 실패 | 기존 DB 비밀번호는 `.env` 수정만으로 바뀌지 않음. 우선 원래 설정으로 복원하고 [배포 안내](docs/deployment.md)의 비밀번호 설명 확인 |
+| 다른 PC·휴대폰에서 localhost 접속 실패 | localhost는 접속 중인 기기 자신을 의미함. 외부 접속은 별도 [공개 배포](docs/deployment.md) 필요 |
 
 ## 2. 실제 공공데이터로 실행하기
 
@@ -82,7 +158,7 @@ worker/             기존 Sites/Cloudflare 실행 진입점
 Dockerfile          웹 빌드 + 비루트 Node 실행 이미지
 compose.yaml        로컬 웹·DB 실행
 compose.production.yaml, Caddyfile  HTTPS 공개 배포 구성
-docs/               설계, 검증, 최종 보고서, 기여 확인 자료
+docs/               실행·배포 안내, 설계, 검증, 최종 보고서
 ```
 
 ## 4. 개발·테스트
@@ -111,8 +187,6 @@ GitHub Actions가 기존 테스트, PostgreSQL 테스트, 타입 검사, 웹 빌
 - [아키텍처와 기술 선택](docs/architecture.md)
 - [SQL 구조·수집·정제·보존 정책](docs/data-pipeline.md)
 - [최종 기술보고서](docs/final-report.md)
-- [기여·AI 활용 확인표](docs/contributions.md)
-- [캡스톤 가이드 체크리스트](docs/capstone-checklist.md)
 - [검증 결과와 남은 확인](docs/verification.md)
 - [Android 설치·빌드](mobile/README.md)
 - [기존 Sites 실행 참고](docs/sites-runtime-reference.md)
