@@ -58,7 +58,7 @@
 | Android 시험 앱 설치 | [APK 다운로드](https://goldentime119-emergency-woh.topbull1.chatgpt.site/downloads/GoldenTime119-android-trial-0.1.3.apk) · [설치·빌드 안내](mobile/README.md) |
 | 제출 코드를 내 PC에서 실행 | [API 키 없이 Docker 시연 시작](docs/getting-started.md) |
 | 실제 공공데이터 연결 | [환경변수·API 키 설정](docs/getting-started.md#2-실제-공공데이터로-실행하기) |
-| 별도 서버에 공개 배포 | [Docker·HTTPS 배포 안내](docs/deployment.md) |
+| 무료 주소로 공개 배포 | [Render + Neon 배포 안내](docs/deployment.md#무료-주소로-공개하기--render--neon) |
 
 **현재 공개 사이트·APK와 이 저장소의 독립 Docker 버전은 실행 환경이 다릅니다.** PostgreSQL은 독립 Docker 버전에서 사용합니다. Docker를 실행해도 기존 사이트나 APK의 서버가 자동 변경되지 않습니다. 새 Docker 서버의 공개 배포는 아직 완료하지 않았으며, iOS 배포는 이번 제출 범위에서 제외했습니다.
 
@@ -122,6 +122,7 @@ emergency-medical-routing/
 ├── docs/                   설치·배포·설계·검증·보고서
 ├── worker/                 기존 사이트 호스팅 진입점
 ├── Dockerfile              앱 실행 이미지 생성
+├── render.yaml             Render 무료 웹 서비스 배포 설정
 ├── compose.demo.yaml       API 키 없이 한 명령으로 시연
 ├── compose.yaml            실제 데이터용 웹·DB 실행
 └── .env.example            설정 예시 — 실제 비밀값 없음

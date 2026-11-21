@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {Store} from './store.mjs';
 import {createHandler} from './handler.mjs';
 import {installCapture} from './capture.mjs';
+import {publicOrigin} from './runtime-config.mjs';
 export function createServer({handle,staticRoot,origin,mode='live'}){
  return http.createServer(async(req,res)=>{
   try{
@@ -36,8 +37,7 @@ export function createServer({handle,staticRoot,origin,mode='live'}){
 async function main(){
  const mode=process.env.DATA_MODE??'demo';
  if(!process.env.DATABASE_URL)throw Error('DATABASE_URL is required');
- const origin=process.env.PUBLIC_ORIGIN??'http://localhost:3000';const u=new URL(origin);
- if(!['http:','https:'].includes(u.protocol)||u.origin!==origin)throw Error('PUBLIC_ORIGIN must be an origin without trailing slash');
+ const origin=publicOrigin(process.env);
  const store=new Store(process.env.DATABASE_URL);await store.migrate();
  const retention=Number(process.env.RETENTION_DAYS??7);await store.prune(retention);
  installCapture();

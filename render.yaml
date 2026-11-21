@@ -1,0 +1,21 @@
+# Web service only; PostgreSQL is provisioned separately on Neon's Free plan.
+# Do not put credentials or paid resources in this file.
+services:
+  - type: web
+    name: goldentime119
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      # Enter demo for initial validation. Switch to live only with API keys.
+      - key: DATA_MODE
+        sync: false
+      - key: RETENTION_DAYS
+        value: "7"
