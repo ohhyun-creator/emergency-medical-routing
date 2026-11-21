@@ -1,0 +1,43 @@
+# Local, synthetic demonstration only. No API keys or .env file required.
+# This public demo password is intentionally not a production credential.
+name: goldentime119-demo
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: goldentime
+      POSTGRES_USER: goldentime
+      POSTGRES_PASSWORD: local_synthetic_demo_only
+    volumes:
+      - demo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goldentime -d goldentime"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://goldentime:local_synthetic_demo_only@db:5432/goldentime
+      DATA_MODE: demo
+      PUBLIC_ORIGIN: http://localhost:${DEMO_PORT:-3000}
+      RETENTION_DAYS: 7
+      NEMC_SERVICE_KEY: ""
+      KAKAO_REST_API_KEY: ""
+      KAKAO_JAVASCRIPT_KEY: ""
+      OPENAI_API_KEY: ""
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+volumes:
+  demo_pgdata:

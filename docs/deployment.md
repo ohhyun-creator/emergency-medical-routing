@@ -1,7 +1,7 @@
 # Docker 실행·공개 배포·복구
 
 ## 로컬 재현
-[설치·실행 가이드](getting-started.md)의 클론 → `.env` 작성 → `docker compose up --build -d --wait` 순서를 따른다. DB 5432 포트는 호스트에 공개하지 않는다. 웹도 기본적으로 127.0.0.1에만 바인딩된다. 포트를 바꾸면 `APP_PORT`와 `PUBLIC_ORIGIN`을 함께 바꾼다. 다른 컴퓨터/휴대폰에서 GPS를 사용하려면 HTTPS가 필요하다.
+처음 확인할 때는 [설치·실행 가이드](getting-started.md)의 `docker compose -f compose.demo.yaml up --build -d --wait`를 사용한다. 이 설정은 합성 데이터와 로컬 접속만을 위한 것이다. 아래 VM 공개 배포에는 시연용 고정 비밀번호를 사용하지 않고 `compose.yaml`과 본인의 `.env`를 사용한다. DB 5432 포트는 호스트에 공개하지 않는다. 웹도 기본적으로 127.0.0.1에만 바인딩된다. 포트를 바꾸면 `APP_PORT`와 `PUBLIC_ORIGIN`을 함께 바꾼다. 다른 컴퓨터/휴대폰에서 GPS를 사용하려면 HTTPS가 필요하다.
 
 초기 비밀번호는 URL 안전한 영문/숫자 32자 이상으로 설정한다. 기존 볼륨을 둔 채 `.env`의 DB 비밀번호만 바꾸면 PostgreSQL 내부 비밀번호가 바뀌지 않아 연결이 실패한다. DB 사용자 비밀번호 변경과 환경설정을 함께 처리하거나 별도 테스트 볼륨에서 다시 시작한다.
 
