@@ -140,6 +140,6 @@ emergency-medical-routing/
 | [검증 결과](docs/verification.md) | 실행한 검사와 아직 확인하지 않은 범위 |
 | [최종 기술보고서](docs/final-report.md) | 문제 정의, 구현 내용, 결과·한계, 개인 담당 작성란 |
 
-GitHub Actions에서 테스트·타입 검사·웹 빌드·Docker 실행을 검사합니다. 실행 결과는 저장소의 **Actions** 탭에서 확인할 수 있습니다. 공개 서버로의 자동 배포(CD)는 아직 연결하지 않았습니다.
+GitHub Actions에서 테스트·타입 검사·웹 빌드·Docker 실행을 검사합니다. 실행 결과는 저장소의 **Actions** 탭에서 확인할 수 있습니다. 새 Docker·PostgreSQL 서버로의 자동 배포(CD)는 아직 연결하지 않았습니다.
 
 공공데이터의 누락·갱신 지연과 API 권한·할당량에 따라 조회 결과가 달라질 수 있습니다. 실제 비밀번호·API 키는 `.env` 또는 배포 서비스의 환경변수로 관리합니다.
