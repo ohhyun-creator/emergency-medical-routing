@@ -38,10 +38,11 @@ jobs:
       - run: npm run build:portable
       - name: Container smoke check
         run: |
-          cp .env.example .env
-          docker compose up -d --build --wait
-          curl --fail http://localhost:3000/api/health
-          curl --fail 'http://localhost:3000/api/hospitals?region=all'
+          docker compose -f compose.demo.yaml up --build -d --wait
+          node scripts/verify-demo.mjs
+          docker compose -f compose.demo.yaml down
+          docker compose -f compose.demo.yaml up -d --wait
+          node scripts/verify-demo.mjs
       - name: Cleanup disposable CI containers
         if: always()
-        run: docker compose down -v
+        run: docker compose -f compose.demo.yaml down -v

@@ -62,19 +62,21 @@
 
 **현재 공개 사이트·APK와 이 저장소의 독립 Docker 버전은 실행 환경이 다릅니다.** PostgreSQL은 독립 Docker 버전에서 사용합니다. Docker를 실행해도 기존 사이트나 APK의 서버가 자동 변경되지 않습니다. 새 Docker 서버의 공개 배포는 아직 완료하지 않았으며, iOS 배포는 이번 제출 범위에서 제외했습니다.
 
-Docker 시연의 기본 순서는 다음과 같습니다. 처음이라면 [준비물부터 설명한 실행 가이드](docs/getting-started.md)를 따라 하세요.
+### 복사해서 바로 시연하기
 
-1. 저장소를 내려받고 `.env.example`을 `.env`로 복사합니다.
-2. `.env`의 DB 비밀번호를 설정하고 `DATA_MODE=demo`를 유지합니다.
-3. 저장소 폴더에서 실행합니다.
+**Docker를 설치·실행하고, 저장소 ZIP을 내려받아 압축을 푼 뒤** `compose.demo.yaml`이 있는 폴더에서 터미널을 엽니다. Windows PowerShell·macOS·Linux 모두 아래 명령 하나를 실행합니다.
 
 ```sh
-docker compose up --build -d --wait
+docker compose -f compose.demo.yaml up --build -d --wait
 ```
 
-4. **http://localhost:3000** 에 접속해 **서울특별시 → 종로구**의 합성 시연 데이터를 확인합니다.
+완료되면 **http://localhost:3000** 에 접속합니다. **서울특별시 → 종로구**를 선택하면 합성 시연 기관을 확인할 수 있습니다. API 키나 `.env` 편집, Node.js·PostgreSQL 별도 설치는 필요 없습니다.
 
-현재 저장소는 비공개이므로 제3자가 소스를 받으려면 GitHub 접근 권한이 필요합니다. 시연 모드에는 실제 기관·전화·내비 연결이 제공되지 않습니다.
+**[처음 설치하는 사람을 위한 전체 안내 →](docs/getting-started.md)**
+
+Docker 설치·소스 다운로드·터미널 열기부터 정상 결과, 종료·재실행, 포트 충돌 해결까지 운영체제별로 설명했습니다.
+
+현재 저장소는 비공개이므로 소스를 받으려면 GitHub 접근 권한이 필요합니다. 시연 모드의 기관은 가상이며 GPS·실제 전화·내비는 제공하지 않습니다. 실제 데이터 연결은 [API 설정 안내](docs/getting-started.md#2-실제-공공데이터로-실행하기)를 따릅니다.
 
 ## 기술 스택
 
@@ -120,7 +122,8 @@ emergency-medical-routing/
 ├── docs/                   설치·배포·설계·검증·보고서
 ├── worker/                 기존 사이트 호스팅 진입점
 ├── Dockerfile              앱 실행 이미지 생성
-├── compose.yaml            로컬 웹·DB 실행
+├── compose.demo.yaml       API 키 없이 한 명령으로 시연
+├── compose.yaml            실제 데이터용 웹·DB 실행
 └── .env.example            설정 예시 — 실제 비밀값 없음
 ```
 
