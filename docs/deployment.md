@@ -1,5 +1,20 @@
 # Docker 실행·공개 배포·복구
 
+## 공개 웹 시연과 CI/CD
+
+[공개 시연 주소](https://goldentime119-emergency.netlify.app/)의 화면과 API 요청은 Netlify를 통해 기존 Sites 서버로 전달된다. 아래 흐름은 공개 웹 배포와 독립 Docker 검사를 함께 보여준다.
+
+```mermaid
+flowchart LR
+    PR["GitHub Pull Request"] --> TEST["GitHub Actions · 테스트·웹 빌드·Docker 검사"]
+    PR --> PREVIEW["Netlify 배포 미리보기"]
+    PR --> MERGE["검사 결과를 보고 main에 병합"]
+    MERGE --> PROD["Netlify 공개 웹 자동 배포"]
+    MERGE --> TEST
+```
+
+검사 결과는 [GitHub Actions 실행 기록](https://github.com/ohhyun-creator/emergency-medical-routing/actions/runs/45008193363)에서 확인할 수 있다. Docker·PostgreSQL 실행본 자체의 클라우드 배포는 아래 VM 절차를 따르는 별도 작업이다.
+
 ## 로컬 재현
 처음 확인할 때는 [설치·실행 가이드](getting-started.md)의 `docker compose -f compose.demo.yaml up --build -d --wait`를 사용한다. 이 설정은 합성 데이터와 로컬 접속만을 위한 것이다. 아래 VM 공개 배포에는 시연용 고정 비밀번호를 사용하지 않고 `compose.yaml`과 본인의 `.env`를 사용한다. DB 5432 포트는 호스트에 공개하지 않는다. 웹도 기본적으로 127.0.0.1에만 바인딩된다. 포트를 바꾸면 `APP_PORT`와 `PUBLIC_ORIGIN`을 함께 바꾼다. 다른 컴퓨터/휴대폰에서 GPS를 사용하려면 HTTPS가 필요하다.
 

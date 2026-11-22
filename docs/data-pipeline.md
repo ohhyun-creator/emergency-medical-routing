@@ -1,5 +1,20 @@
 # 데이터 수집·정제·SQL 저장
 
+## 데이터 파이프라인
+
+아래는 독립 Docker 서버의 처리 흐름이다. 실데이터 모드는 국립중앙의료원 API를 사용하고, 시연 모드는 합성 데이터를 사용한다.
+
+```mermaid
+flowchart TD
+    REQUEST["병원·약국·AED 조회 요청"] --> PRIVATE{"좌표 또는 자유검색어가 있는가?"}
+    PRIVATE -->|있음| TRANSIENT["조회와 정제 후 응답 · SQL 기록 생략"]
+    PRIVATE -->|없음| HIT{"같은 조건의 유효한 조회 결과가 있는가?"}
+    HIT -->|있음| READ["PostgreSQL에서 이전 수집 결과를 읽어 응답"]
+    HIT -->|없음| LOAD["공공데이터 수집 및 정제"]
+    LOAD --> WRITE["PostgreSQL에 수집 결과 기록"]
+    WRITE --> RESPONSE["조회 결과 응답 · 완전한 성공 결과만 재사용"]
+```
+
 ## 실행 흐름
 1. 좌표(lat/lon) 또는 자유검색어(keyword)가 있는 요청은 결과의 거리값·응답에 위치/입력이 드러날 수 있으므로 DB/원본 기록 없이 일시 처리한다. 나머지 지역·진료과·시설 종류 요청을 받는다. 요청 경로와 정렬한 매개변수는 SHA-256 조회 키로 바꾼다.
 2. 같은 데이터 모드의 유효한 `query_snapshots`를 `collection_runs`와 JOIN하여 읽는다.

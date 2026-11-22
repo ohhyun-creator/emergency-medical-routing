@@ -12,7 +12,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[웹 시제품 열기](https://goldentime119-emergency-woh.topbull1.chatgpt.site/) · [설치·실행 안내](docs/getting-started.md) · [최종 보고서](docs/final-report.md)
+[웹 시제품 열기](https://goldentime119-emergency.netlify.app/) · [설치·실행 안내](docs/getting-started.md) · [최종 보고서](docs/final-report.md)
 
 한림대학교 SW캡스톤디자인
 
@@ -54,8 +54,8 @@
 
 | 목적 | 시작 위치 |
 |---|---|
-| 기존 웹 시제품 체험 | [사이트 접속](https://goldentime119-emergency-woh.topbull1.chatgpt.site/) |
-| Android 시험 앱 설치 | [APK 다운로드](https://goldentime119-emergency-woh.topbull1.chatgpt.site/downloads/GoldenTime119-android-trial-0.1.3.apk) · [설치·빌드 안내](mobile/README.md) |
+| 공개 웹 시제품 체험 | [사이트 접속](https://goldentime119-emergency.netlify.app/) |
+| Android 시험 앱 설치 | [APK 다운로드](https://goldentime119-emergency.netlify.app/downloads/GoldenTime119-android-trial-0.1.3.apk) · [설치·빌드 안내](mobile/README.md) |
 | 제출 코드를 내 PC에서 실행 | [API 키 없이 Docker 시연 시작](docs/getting-started.md) |
 | 실제 공공데이터 연결 | [환경변수·API 키 설정](docs/getting-started.md#2-실제-공공데이터로-실행하기) |
 | 별도 서버에 공개 배포 | [Docker·HTTPS 배포 안내](docs/deployment.md) |
@@ -91,19 +91,24 @@ Docker 설치·소스 다운로드·터미널 열기부터 정상 결과, 종료
 
 ## 시스템 구조
 
-아래는 **독립 Docker 버전**의 구조입니다. 기존 사이트와 Android 앱의 연결 구조는 [아키텍처 문서](docs/architecture.md)에 구분해 설명했습니다.
+공개 웹은 Netlify 주소에서 접속합니다. Android APK는 기존 웹 서버의 API를 사용합니다. 독립 시연은 Docker로 웹과 PostgreSQL을 실행합니다.
 
 ```mermaid
 flowchart LR
-    U[웹 브라우저] --> W[React 화면]
-    W --> N[Node.js API 서버]
-    N --> DB[(PostgreSQL)]
-    N --> P[국립중앙의료원 API]
-    N --> K[카카오 경로 API]
-    W --> NAV[카카오내비 앱]
+    subgraph Public["공개 시연"]
+        WEB["웹 브라우저"] --> NET["Netlify 공개 주소"]
+        NET --> SITE["기존 웹 서버 · Cloudflare Workers"]
+        APK["Android APK"] --> SITE
+        SITE --> API["국립중앙의료원 공공데이터 API"]
+    end
+    subgraph Local["독립 실행과 재현"]
+        PC["사용자 PC · GitHub Actions"] --> DOCKER["Docker Compose"]
+        DOCKER --> APP["웹 화면 · Node.js API"]
+        APP <--> DB[("PostgreSQL")]
+    end
 ```
 
-외부 API·내비 연결은 실데이터 모드에서 필요한 키와 설정을 갖춘 경우 사용합니다. DB는 요청한 범위의 데이터를 저장하며 전국 데이터를 완전 수집한 데이터베이스는 아닙니다.
+더 자세한 [아키텍처와 기술 선택](docs/architecture.md), [데이터 수집·정제·SQL 파이프라인](docs/data-pipeline.md#데이터-파이프라인), [CI/CD 파이프라인](docs/deployment.md#공개-웹-시연과-cicd)을 확인할 수 있습니다.
 
 ## 코드 구조
 
@@ -140,6 +145,6 @@ emergency-medical-routing/
 | [검증 결과](docs/verification.md) | 실행한 검사와 아직 확인하지 않은 범위 |
 | [최종 기술보고서](docs/final-report.md) | 문제 정의, 구현 내용, 결과·한계, 개인 담당 작성란 |
 
-GitHub Actions에서 테스트·타입 검사·웹 빌드·Docker 실행을 검사합니다. 실행 결과는 저장소의 **Actions** 탭에서 확인할 수 있습니다. 새 Docker·PostgreSQL 서버로의 자동 배포(CD)는 아직 연결하지 않았습니다.
+GitHub Actions에서 테스트·타입 검사·웹 빌드·Docker 실행을 검사합니다. 공개 웹은 `main` 변경을 Netlify에서 자동 배포합니다. Docker·PostgreSQL 독립 실행본은 로컬과 CI에서 검증했습니다. [최근 확인한 Actions 검사 결과](https://github.com/ohhyun-creator/emergency-medical-routing/actions/runs/45008193363)를 볼 수 있습니다.
 
 공공데이터의 누락·갱신 지연과 API 권한·할당량에 따라 조회 결과가 달라질 수 있습니다. 실제 비밀번호·API 키는 `.env` 또는 배포 서비스의 환경변수로 관리합니다.
