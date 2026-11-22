@@ -12,12 +12,14 @@ flowchart LR
  N --> PUB[국립중앙의료원 API]
  N --> K[카카오 경로 API]
  N --> O[선택적 AI 설명]
+ W[공개 웹 브라우저] --> NET[Netlify 공개 주소]
+ NET --> S
  A[기존 Android APK] --> S[기존 Sites 서버]
  S --> PUB
  S --> K
 ```
 
-독립 실행은 기존 `app/` React UI와 `lib/` 처리 로직을 재사용한다. `portable/web`에서 Vite 정적 자산을 만들고 Node가 자산과 같은 origin의 `/api/*`를 제공한다. 기존 Worker와 Android가 사용하는 운영 URL은 유지한다. PostgreSQL은 독립 서버에만 연결하며, 기존 Sites가 DB를 쓰도록 변경한 것이 아니다.
+독립 실행은 기존 `app/` React UI와 `lib/` 처리 로직을 재사용한다. `portable/web`에서 Vite 정적 자산을 만들고 Node가 화면과 같은 주소에서 `/api/*`를 제공한다. Netlify는 공개 주소의 웹 요청을 기존 Sites 서버로 전달한다. Android APK는 기존 Sites 서버에 직접 연결한다. PostgreSQL은 독립 실행 서버에서 사용한다. [데이터 파이프라인](data-pipeline.md)과 [공개 웹 자동 배포 흐름](deployment.md#공개-웹-시연과-cicd)을 확인할 수 있다.
 
 ## 선택과 대안
 
