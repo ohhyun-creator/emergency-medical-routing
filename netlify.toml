@@ -1,0 +1,3 @@
+[context.deploy-preview]
+  command = "test -f netlify-preview/_redirects"
+  publish = "netlify-preview"
