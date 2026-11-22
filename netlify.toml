@@ -1,3 +1,7 @@
+[context.production]
+  command = "test -f netlify-proxy/_redirects"
+  publish = "netlify-proxy"
+
 [context.deploy-preview]
-  command = "test -f netlify-preview/_redirects"
-  publish = "netlify-preview"
+  command = "test -f netlify-proxy/_redirects"
+  publish = "netlify-proxy"
