@@ -12,7 +12,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[웹 시제품 열기](https://goldentime119-emergency-woh.topbull1.chatgpt.site/) · [설치·실행 안내](docs/getting-started.md) · [최종 보고서](docs/final-report.md)
+[웹 시제품 열기](https://goldentime119-emergency.netlify.app/) · [설치·실행 안내](docs/getting-started.md) · [최종 보고서](docs/final-report.md)
 
 한림대학교 SW캡스톤디자인
 
@@ -54,7 +54,7 @@
 
 | 목적 | 시작 위치 |
 |---|---|
-| 기존 웹 시제품 체험 | [사이트 접속](https://goldentime119-emergency-woh.topbull1.chatgpt.site/) |
+| 기존 웹 시제품 체험 | [사이트 접속](https://goldentime119-emergency.netlify.app/) |
 | Android 시험 앱 설치 | [APK 다운로드](https://goldentime119-emergency-woh.topbull1.chatgpt.site/downloads/GoldenTime119-android-trial-0.1.3.apk) · [설치·빌드 안내](mobile/README.md) |
 | 제출 코드를 내 PC에서 실행 | [API 키 없이 Docker 시연 시작](docs/getting-started.md) |
 | 실제 공공데이터 연결 | [환경변수·API 키 설정](docs/getting-started.md#2-실제-공공데이터로-실행하기) |
