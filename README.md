@@ -138,7 +138,7 @@ emergency-medical-routing/
 | [설계와 기술 선택](docs/architecture.md) | 구성 요소와 선택 근거 |
 | [데이터 처리](docs/data-pipeline.md) | SQL 구조, 수집·정제·보존 정책 |
 | [검증 결과](docs/verification.md) | 실행한 검사와 아직 확인하지 않은 범위 |
-| [최종 기술보고서](docs/final-report.md) | 문제 정의, 구현 내용, 결과·한계, 개인 담당 작성란 |
+| [최종 기술보고서](docs/final-report.md) | 문제 정의, 구현 내용, 결과·한계 |
 
 GitHub Actions에서 테스트·타입 검사·웹 빌드·Docker 실행을 검사합니다. 실행 결과는 저장소의 **Actions** 탭에서 확인할 수 있습니다. 새 Docker·PostgreSQL 서버로의 자동 배포(CD)는 아직 연결하지 않았습니다.
 
